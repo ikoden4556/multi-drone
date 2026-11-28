@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Drone Show self-test</title></head>
+<body style="background:#111;color:#dfd;font:14px monospace">
+<pre id="out"></pre>
+<script src="js/formations.js"></script>
+<script src="js/fleet.js"></script>
+<script src="js/sequence.js"></script>
+<script src="js/share.js"></script>
+<script>
+(function () {
+  var out = [], fails = 0, i;
+  function check(name, cond) { out.push((cond ? 'PASS ' : 'FAIL ') + name); if (!cond) fails++; }
+
+  var shapes = ['circle', 'heart', 'star', 'grid'];
+  for (var s = 0; s < shapes.length; s++) {
+    var pts = Formations.points({ type: 'shape', name: shapes[s] }, 60);
+    var ok = pts.length === 60;
+    for (i = 0; i < pts.length; i++) {
+      var p = pts[i];
+      if (!isFinite(p.x) || !isFinite(p.y) || !isFinite(p.z)) ok = false;
+      if (Math.abs(p.x) > 95 || Math.abs(p.y) > 60) ok = false;
+    }
+    check(shapes[s] + ': 60 finite in-bounds points', ok);
+  }
+
+  var tp = Formations.points({ type: 'text', value: 'A' }, 80);
+  var minX = 1e9, maxX = -1e9;
+  for (i = 0; i < tp.length; i++) {
+    if (tp[i].x < minX) minX = tp[i].x;
+    if (tp[i].x > maxX) maxX = tp[i].x;
+  }
+  check('text A: 80 points with spread', tp.length === 80 && maxX - minX > 10);
+  check('blank text falls back to ring', Formations.points({ type: 'text', value: '   ' }, 30).length === 30);
+
+  var fleet = Fleet(40);
+  fleet.setTargets(Formations.points({ type: 'shape', name: 'circle' }, 40));
+  var seen = {}, bijection = true, d;
+  for (i = 0; i < fleet.drones.length; i++) {
+    d = fleet.drones[i];
+    var key = d.tx.toFixed(3) + ',' + d.ty.toFixed(3);
+    if (seen[key]) bijection = false;
+    seen[key] = 1;
+  }
+  check('assignment is a bijection', bijection);
+
+  var maxV = 0;
+  for (var step = 0; step < 600; step++) {
+    fleet.step(1 / 60);
+    for (i = 0; i < fleet.drones.length; i++) {
+      d = fleet.drones[i];
+      var v = Math.sqrt(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
+      if (v > maxV) maxV = v;
+    }
+  }
+  var maxErr = 0;
+  for (i = 0; i < fleet.drones.length; i++) {
+    d = fleet.drones[i];
+    var err = Math.sqrt((d.x - d.tx) * (d.x - d.tx) + (d.y - d.ty) * (d.y - d.ty) + (d.z - d.tz) * (d.z - d.tz));
+    if (err > maxErr) maxErr = err;
+  }
+  check('speed stays clamped (<= 45.01)', maxV <= 45.01);
+  check('fleet converges within 10s (err ' + maxErr.toFixed(3) + ')', maxErr < 0.5);
+
+  var sq = Sequence(['A', 'B', 'C'], 100, 0);
+  check('sequence holds then advances', sq.word === 'A' && sq.tick(50) === false && sq.word === 'A');
+  check('sequence advances and loops', sq.tick(100) === true && sq.word === 'B' && sq.tick(200) === true && sq.word === 'C' && sq.tick(300) === true && sq.word === 'A');
+
+  var ic = document.createElement('canvas');
+  ic.width = 40; ic.height = 20;
+  var ig = ic.getContext('2d');
+  ig.fillStyle = '#ff0000'; ig.fillRect(0, 0, 20, 20);
+  ig.fillStyle = '#0000ff'; ig.fillRect(20, 0, 20, 20);
+  var pp = Formations.points({ type: 'picture', source: ic }, 40);
+  var colors = {};
+  for (i = 0; i < pp.length; i++) colors[pp[i].c] = 1;
+  check('picture: 40 colored points, both halves sampled',
+    pp.length === 40 && colors['#ff0000'] === 1 && colors['#0000ff'] === 1);
+  var transparent = document.createElement('canvas');
+  transparent.width = transparent.height = 10;
+  check('transparent picture falls back to ring', Formations.points({ type: 'picture', source: transparent }, 20).length === 20);
+
+  var state = { w: 'HELLO WORLD', n: 200, p: 'fire', t: true, s: '' };
+  var back = Share.decode(Share.encode(state));
+  check('share round-trip', back && back.w === state.w && back.n === 200 && back.p === 'fire' && back.t === true && back.s === '');
+  check('share shape round-trip', Share.decode(Share.encode({ w: 'x', n: 30, p: 'mix', t: false, s: 'heart' })).s === 'heart');
+  check('share rejects garbage', Share.decode('#s=%7Bnot-json') === null && Share.decode('') === null && Share.decode('#other=1') === null);
+  check('share rejects out-of-range', Share.decode(Share.encode({ w: 'x', n: 999, p: 'mix', t: false, s: '' })) === null &&
+    Share.decode(Share.encode({ w: 'x', n: 120, p: 'nope', t: false, s: '' })) === null &&
+    Share.decode(Share.encode({ w: 'x', n: 120, p: 'mix', t: false, s: 'blob' })) === null);
+
+  out.push(fails ? fails + ' FAILURE(S)' : 'ALL PASS');
+  document.getElementById('out').textContent = out.join('\n');
+  document.title = fails ? 'SELFTEST FAIL' : 'SELFTEST PASS';
+})();
+</script>
+</body>
+</html>

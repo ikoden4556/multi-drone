@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Drone Show — prototype</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; background:#04040f;
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:#dfe6ff; }
+  #sky { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #ui { position:fixed; top:0; left:0; right:0; display:flex; flex-wrap:wrap; gap:8px;
+    align-items:center; padding:10px; z-index:1;
+    background:linear-gradient(rgba(4,4,15,.88), rgba(4,4,15,0)); }
+  #word { flex:1 1 120px; min-width:0; padding:10px; border:1px solid #334; border-radius:8px;
+    background:#10132a; color:#fff; font-size:16px; }
+  #ui button { padding:10px 12px; border:1px solid #334; border-radius:8px; background:#10132a;
+    color:#dfe6ff; font-size:14px; cursor:pointer; }
+  #ui button.active { background:#2b3f8f; border-color:#5f79d8; }
+  #ui select { padding:10px 8px; border:1px solid #334; border-radius:8px; background:#10132a;
+    color:#dfe6ff; font-size:14px; }
+  #seq { font-size:11px; color:#9fb0e0; min-width:28px; }
+  #ui label { font-size:12px; display:flex; align-items:center; gap:6px; }
+  #fps { font-size:11px; color:#7f8ab0; min-width:56px; text-align:right; }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="ui">
+  <input id="word" type="text" maxlength="60" value="HELLO" placeholder="word or sentence" autocomplete="off" aria-label="Word or sentence to display">
+  <button id="go">Fly</button>
+  <button data-shape="circle">Circle</button>
+  <button data-shape="heart">Heart</button>
+  <button data-shape="star">Star</button>
+  <button data-shape="grid">Grid</button>
+  <button id="pic">Picture</button>
+  <input id="file" type="file" accept="image/*" style="display:none">
+  <select id="palette" aria-label="Color palette">
+    <option value="mix">Mix</option>
+    <option value="ice">Ice</option>
+    <option value="fire">Fire</option>
+    <option value="mono">Mono</option>
+  </select>
+  <button id="trails">Trails</button>
+  <label>Drones <input id="count" type="range" min="30" max="400" step="10" value="120"><span id="countVal">120</span></label>
+  <span id="seq"></span>
+  <span id="fps"></span>
+</div>
+<script src="js/formations.js"></script>
+<script src="js/fleet.js"></script>
+<script src="js/render.js"></script>
+<script src="js/sequence.js"></script>
+<script src="js/share.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

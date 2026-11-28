@@ -1,0 +1,150 @@
+// Formations — target point sets in world space (x right, y up, z toward viewer; show plane z=0).
+// Interface: Formations.points(spec, n) -> array of exactly n {x,y,z}.
+// spec: {type:'text', value:'WORD'} or {type:'shape', name:'circle'|'heart'|'star'|'grid'}.
+var Formations = (function () {
+  var EXTENT_X = 90, EXTENT_Y = 52;
+
+  function circle(n) {
+    var pts = [];
+    for (var i = 0; i < n; i++) {
+      var a = (i / n) * Math.PI * 2;
+      pts.push({ x: Math.cos(a) * 34, y: Math.sin(a) * 34, z: 0 });
+    }
+    return pts;
+  }
+
+  function heart(n) {
+    var pts = [];
+    for (var i = 0; i < n; i++) {
+      var t = (i / n) * Math.PI * 2;
+      var x = 16 * Math.pow(Math.sin(t), 3);
+      var y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+      pts.push({ x: x * 2.1, y: y * 2.1 + 4, z: 0 });
+    }
+    return pts;
+  }
+
+  function samplePolygon(v, n) {
+    var segs = [], total = 0, i;
+    for (i = 0; i < v.length; i++) {
+      var a = v[i], b = v[(i + 1) % v.length];
+      var len = Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+      segs.push({ a: a, b: b, len: len });
+      total += len;
+    }
+    var pts = [];
+    for (i = 0; i < n; i++) {
+      var d = (i / n) * total, s = segs[0];
+      for (var j = 0; j < segs.length; j++) {
+        if (d <= segs[j].len) { s = segs[j]; break; }
+        d -= segs[j].len;
+      }
+      var t = s.len ? d / s.len : 0;
+      pts.push({ x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t, z: 0 });
+    }
+    return pts;
+  }
+
+  function star(n) {
+    var v = [];
+    for (var i = 0; i < 10; i++) {
+      var r = i % 2 ? 15 : 36, a = -Math.PI / 2 + i * Math.PI / 5;
+      v.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
+    }
+    return samplePolygon(v, n);
+  }
+
+  function grid(n) {
+    var cols = Math.ceil(Math.sqrt(n * 1.6)), rows = Math.ceil(n / cols);
+    var sx = Math.min(7, EXTENT_X / Math.max(cols - 1, 1));
+    var sy = Math.min(7, EXTENT_Y / Math.max(rows - 1, 1));
+    var pts = [];
+    for (var i = 0; i < n; i++) {
+      var r = Math.floor(i / cols), c = i % cols;
+      pts.push({ x: (c - (cols - 1) / 2) * sx, y: ((rows - 1) / 2 - r) * sy, z: 0 });
+    }
+    return pts;
+  }
+
+  function text(str, n) {
+    var cv = document.createElement('canvas');
+    var ctx = cv.getContext('2d', { willReadFrequently: true });
+    var font = '900 100px Arial, sans-serif';
+    ctx.font = font;
+    var w = Math.ceil(ctx.measureText(str).width) + 20;
+    cv.width = w; cv.height = 140;
+    ctx.font = font; // canvas resize resets state
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(str, w / 2, cv.height / 2);
+    var data = ctx.getImageData(0, 0, w, cv.height).data;
+    var cells = [], step = 3, x, y;
+    for (y = 0; y < cv.height; y += step)
+      for (x = 0; x < w; x += step)
+        if (data[(y * w + x) * 4 + 3] > 128) cells.push({ x: x, y: y });
+    if (!cells.length) return circle(n); // blank input falls back to a ring
+    var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (var i = 0; i < cells.length; i++) {
+      var c = cells[i];
+      if (c.x < minX) minX = c.x; if (c.x > maxX) maxX = c.x;
+      if (c.y < minY) minY = c.y; if (c.y > maxY) maxY = c.y;
+    }
+    var scale = Math.min(EXTENT_X / (maxX - minX || 1), EXTENT_Y / (maxY - minY || 1));
+    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    var pts = [];
+    for (i = 0; i < n; i++) {
+      var p = cells[Math.floor(i * cells.length / n)];
+      pts.push({
+        x: (p.x - cx) * scale + (Math.random() - 0.5) * 0.8,
+        y: (cy - p.y) * scale + (Math.random() - 0.5) * 0.8,
+        z: 0
+      });
+    }
+    return pts;
+  }
+
+  function picture(src, n) {
+    var s = Math.min(1, 140 / Math.max(src.width, src.height));
+    var w = Math.max(1, Math.round(src.width * s)), h = Math.max(1, Math.round(src.height * s));
+    var cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    var ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(src, 0, 0, w, h);
+    var data = ctx.getImageData(0, 0, w, h).data;
+    var cells = [], x, y;
+    for (y = 0; y < h; y += 2)
+      for (x = 0; x < w; x += 2) {
+        var o = (y * w + x) * 4;
+        if (data[o + 3] > 128) cells.push({ x: x, y: y, r: data[o], g: data[o + 1], b: data[o + 2] });
+      }
+    if (!cells.length) return circle(n); // fully transparent image falls back to a ring
+    var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, i;
+    for (i = 0; i < cells.length; i++) {
+      var c = cells[i];
+      if (c.x < minX) minX = c.x; if (c.x > maxX) maxX = c.x;
+      if (c.y < minY) minY = c.y; if (c.y > maxY) maxY = c.y;
+    }
+    var scale = Math.min(EXTENT_X / (maxX - minX || 1), EXTENT_Y / (maxY - minY || 1));
+    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    var pts = [];
+    for (i = 0; i < n; i++) {
+      var p = cells[Math.floor(i * cells.length / n)];
+      pts.push({
+        x: (p.x - cx) * scale, y: (cy - p.y) * scale, z: 0,
+        c: '#' + ((1 << 24) + (p.r << 16) + (p.g << 8) + p.b).toString(16).slice(1)
+      });
+    }
+    return pts;
+  }
+
+  function points(spec, n) {
+    if (spec.type === 'text') return text(spec.value, n);
+    if (spec.type === 'picture') return picture(spec.source, n);
+    if (spec.name === 'circle') return circle(n);
+    if (spec.name === 'heart') return heart(n);
+    if (spec.name === 'star') return star(n);
+    return grid(n);
+  }
+
+  return { points: points };
+})();
