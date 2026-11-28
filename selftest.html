@@ -24,6 +24,22 @@
     check(shapes[s] + ': 60 finite in-bounds points', ok);
   }
 
+  var shapes3d = ['sphere', 'tube', 'helix'];
+  for (s = 0; s < shapes3d.length; s++) {
+    var p3 = Formations.points({ type: 'shape', name: shapes3d[s] }, 60);
+    var ok3 = p3.length === 60;
+    for (i = 0; i < p3.length; i++) {
+      if (!isFinite(p3[i].x) || !isFinite(p3[i].y) || !isFinite(p3[i].z)) ok3 = false;
+      if (Math.abs(p3[i].x) > 95 || Math.abs(p3[i].y) > 95 || Math.abs(p3[i].z) > 95) ok3 = false;
+    }
+    check(shapes3d[s] + ': 60 finite in-bounds 3D points', ok3);
+  }
+
+  var sp = Formations.points({ type: 'stroke', pts: [{ x: -40, y: 0 }, { x: 0, y: 30 }, { x: 40, y: 0 }] }, 30);
+  check('stroke: samples open polyline through its apex',
+    sp.length === 30 && Math.abs(sp[0].x + 40) < 1 && Math.abs(sp[15].y - 30) < 1);
+  check('short stroke falls back to ring', Formations.points({ type: 'stroke', pts: [{ x: 0, y: 0 }] }, 20).length === 20);
+
   var tp = Formations.points({ type: 'text', value: 'A' }, 80);
   var minX = 1e9, maxX = -1e9;
   for (i = 0; i < tp.length; i++) {
@@ -32,6 +48,13 @@
   }
   check('text A: 80 points with spread', tp.length === 80 && maxX - minX > 10);
   check('blank text falls back to ring', Formations.points({ type: 'text', value: '   ' }, 30).length === 30);
+  var ml = Formations.points({ type: 'text', value: 'THE QUICK BROWN FOX JUMPS OVER' }, 300);
+  var mMinY = 1e9, mMaxY = -1e9;
+  for (i = 0; i < ml.length; i++) {
+    if (ml[i].y < mMinY) mMinY = ml[i].y;
+    if (ml[i].y > mMaxY) mMaxY = ml[i].y;
+  }
+  check('long sentence wraps to multiple lines', mMaxY - mMinY > 30);
 
   var fleet = Fleet(40);
   fleet.setTargets(Formations.points({ type: 'shape', name: 'circle' }, 40));
@@ -43,10 +66,11 @@
     seen[key] = 1;
   }
   check('assignment is a bijection', bijection);
+  fleet.setMotion(false); // convergence is measured against static targets
 
   var maxV = 0;
   for (var step = 0; step < 600; step++) {
-    fleet.step(1 / 60);
+    fleet.step(1 / 60, step / 60);
     for (i = 0; i < fleet.drones.length; i++) {
       d = fleet.drones[i];
       var v = Math.sqrt(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz);
@@ -62,9 +86,20 @@
   check('speed stays clamped (<= 45.01)', maxV <= 45.01);
   check('fleet converges within 10s (err ' + maxErr.toFixed(3) + ')', maxErr < 0.5);
 
-  var sq = Sequence(['A', 'B', 'C'], 100, 0);
-  check('sequence holds then advances', sq.word === 'A' && sq.tick(50) === false && sq.word === 'A');
-  check('sequence advances and loops', sq.tick(100) === true && sq.word === 'B' && sq.tick(200) === true && sq.word === 'C' && sq.tick(300) === true && sq.word === 'A');
+  var rep = Fleet(10);
+  rep.setTargets(Formations.points({ type: 'shape', name: 'grid' }, 10));
+  for (step = 0; step < 300; step++) rep.step(1 / 60, step / 60);
+  rep.setPointer(0, 0, true);
+  for (step = 0; step < 120; step++) rep.step(1 / 60, step / 60);
+  var near = 0;
+  for (i = 0; i < rep.drones.length; i++) {
+    if (Math.sqrt(rep.drones[i].x * rep.drones[i].x + rep.drones[i].y * rep.drones[i].y) < 5) near++;
+  }
+  check('repulsor clears the pointer zone', near === 0);
+
+  var sq = Sequence([{ kind: 'text', value: 'A', dwell: 100 }, { kind: 'text', value: 'B', dwell: 100 }, { kind: 'shape', value: 'heart', dwell: 100 }], 0);
+  check('sequence holds then advances', sq.item.value === 'A' && sq.tick(50) === false && sq.item.value === 'A');
+  check('sequence advances and loops', sq.tick(100) === true && sq.item.value === 'B' && sq.tick(200) === true && sq.item.value === 'heart' && sq.tick(300) === true && sq.item.value === 'A');
 
   var ic = document.createElement('canvas');
   ic.width = 40; ic.height = 20;
@@ -88,6 +123,13 @@
   check('share rejects out-of-range', Share.decode(Share.encode({ w: 'x', n: 999, p: 'mix', t: false, s: '' })) === null &&
     Share.decode(Share.encode({ w: 'x', n: 120, p: 'nope', t: false, s: '' })) === null &&
     Share.decode(Share.encode({ w: 'x', n: 120, p: 'mix', t: false, s: 'blob' })) === null);
+  check('share m unspecified decodes null',
+    Share.decode('#s=' + encodeURIComponent('{"w":"x","n":30,"p":"mix"}')).m === null &&
+    Share.decode(Share.encode({ w: 'x', n: 30, p: 'mix', t: false, s: '', m: false })).m === false);
+  check('share q round-trip and validation',
+    Share.decode(Share.encode({ w: 'x', n: 30, p: 'mix', t: false, s: '', m: true, q: [{ k: 'b', v: '', d: 2 }] })).q[0].k === 'b' &&
+    Share.decode('#s=' + encodeURIComponent('{"w":"x","n":30,"p":"mix","q":[{"k":"z","v":"","d":2}]}')) === null &&
+    Share.decode('#s=' + encodeURIComponent('{"w":"x","n":30,"p":"mix","q":[{"k":"w","v":"hi","d":99}]}')) === null);
 
   out.push(fails ? fails + ' FAILURE(S)' : 'ALL PASS');
   document.getElementById('out').textContent = out.join('\n');

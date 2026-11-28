@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Drone Show — prototype</title>
 <link rel="icon" href="data:,">
+<link rel="apple-touch-icon" href="icon-512.png">
 <style>
   html, body { margin:0; height:100%; overflow:hidden; background:#04040f;
     font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:#dfe6ff; }
@@ -12,16 +13,24 @@
   #ui { position:fixed; top:0; left:0; right:0; display:flex; flex-wrap:wrap; gap:8px;
     align-items:center; padding:10px; z-index:1;
     background:linear-gradient(rgba(4,4,15,.88), rgba(4,4,15,0)); }
-  #word { flex:1 1 120px; min-width:0; padding:10px; border:1px solid #334; border-radius:8px;
+  #word, #stepIn { flex:1 1 120px; min-width:0; padding:10px; border:1px solid #334; border-radius:8px;
     background:#10132a; color:#fff; font-size:16px; }
   #ui button { padding:10px 12px; border:1px solid #334; border-radius:8px; background:#10132a;
     color:#dfe6ff; font-size:14px; cursor:pointer; }
   #ui button.active { background:#2b3f8f; border-color:#5f79d8; }
   #ui select { padding:10px 8px; border:1px solid #334; border-radius:8px; background:#10132a;
     color:#dfe6ff; font-size:14px; }
+  #ui input[type=number] { width:4em; padding:10px 4px; border:1px solid #334; border-radius:8px;
+    background:#10132a; color:#fff; font-size:14px; }
   #seq { font-size:11px; color:#9fb0e0; min-width:28px; }
   #ui label { font-size:12px; display:flex; align-items:center; gap:6px; }
   #fps { font-size:11px; color:#7f8ab0; min-width:56px; text-align:right; }
+  #steps, #recent { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:4px; }
+  #steps:empty, #recent:empty { display:none; }
+  .chip { font-size:11px; background:#10132a; border:1px solid #334; border-radius:6px; padding:3px 6px;
+    display:inline-flex; gap:5px; align-items:center; color:#9fb0e0; }
+  button.chip { cursor:pointer; }
+  .chip button { border:0; background:none; color:#9fb0e0; cursor:pointer; padding:0; font-size:12px; }
 </style>
 </head>
 <body>
@@ -33,6 +42,9 @@
   <button data-shape="heart">Heart</button>
   <button data-shape="star">Star</button>
   <button data-shape="grid">Grid</button>
+  <button data-shape="sphere">Sphere</button>
+  <button data-shape="tube">Tube</button>
+  <button data-shape="helix">Helix</button>
   <button id="pic">Picture</button>
   <input id="file" type="file" accept="image/*" style="display:none">
   <select id="palette" aria-label="Color palette">
@@ -40,15 +52,45 @@
     <option value="ice">Ice</option>
     <option value="fire">Fire</option>
     <option value="mono">Mono</option>
+    <option value="aurora">Aurora</option>
+    <option value="sunset">Sunset</option>
+  </select>
+  <select id="trans" aria-label="Transition style">
+    <option value="spring">Spring</option>
+    <option value="wipe">Wipe</option>
+    <option value="burst">Burst</option>
+  </select>
+  <select id="font" aria-label="Letter font">
+    <option value="0">Sans</option>
+    <option value="1">Impact</option>
+    <option value="2">Serif</option>
+    <option value="3">Mono</option>
   </select>
   <button id="trails">Trails</button>
-  <label>Drones <input id="count" type="range" min="30" max="400" step="10" value="120"><span id="countVal">120</span></label>
+  <button id="motion" class="active">Motion</button>
+  <button id="draw">Draw</button>
+  <button id="music">Music</button>
+  <input id="audiofile" type="file" accept="audio/*" style="display:none">
+  <button id="snap">Snap</button>
+  <button id="fs">Full</button>
+  <label>Drones <input id="count" type="range" min="30" max="1000" step="10" value="120"><span id="countVal">120</span></label>
   <span id="seq"></span>
   <span id="fps"></span>
+  <button data-preset="0">Love</button>
+  <button data-preset="1">Party</button>
+  <button data-preset="2">Night</button>
+  <input id="stepIn" type="text" maxlength="60" placeholder="step: word, shape, pic, burst" autocomplete="off" aria-label="Show step to add">
+  <input id="dwell" type="number" min="1" max="60" value="4" aria-label="Step dwell in seconds">
+  <button id="add">Add</button>
+  <button id="play">Play</button>
+  <button id="clear">Clear</button>
+  <span id="steps"></span>
+  <span id="recent"></span>
 </div>
 <script src="js/formations.js"></script>
 <script src="js/fleet.js"></script>
 <script src="js/render.js"></script>
+<script src="js/audio.js"></script>
 <script src="js/sequence.js"></script>
 <script src="js/share.js"></script>
 <script src="js/main.js"></script>

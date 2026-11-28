@@ -1,18 +1,18 @@
-// Sequence — word-by-word playback clock for sentences. Pure: caller supplies the clock.
-// Interface: Sequence(words, dwellMs, now) -> { word, i, tick(now) -> changed }.
-// Loops forever; tick advances at most one word per call.
-function Sequence(words, dwell, now) {
+// Sequence — step-by-step playback clock for shows. Pure: caller supplies the clock.
+// Interface: Sequence(steps, nowMs) -> { item, i, tick(nowMs) -> changed }.
+// steps[i]: { kind, value, dwell ms }. Loops forever; tick advances at most one step per call.
+function Sequence(steps, now) {
+  var nextAt = now + steps[0].dwell;
   var s = {
-    word: words[0],
+    item: steps[0],
     i: 0,
     tick: function (t) {
       if (t < nextAt) return false;
-      s.i = (s.i + 1) % words.length;
-      s.word = words[s.i];
-      nextAt = t + dwell;
+      s.i = (s.i + 1) % steps.length;
+      s.item = steps[s.i];
+      nextAt = t + s.item.dwell;
       return true;
     }
   };
-  var nextAt = now + dwell;
   return s;
 }
