@@ -1,4 +1,6 @@
-# Drone Show (prototype v0)
+# Drone Show (v2)
+
+**Live:** https://ikoden4556.github.io/multi-drone/
 
 Multiple drones fly in formation to spell words and hold shapes, rendered as an angled
 night light show. Zero dependencies, Canvas 2D, no build step — built to stay smooth on
